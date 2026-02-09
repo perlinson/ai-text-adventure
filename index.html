@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎮 AI 对话冒险 - 文本角色扮演游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #e8e8e8;
+        }
+        .game-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 20px;
+            min-height: 100vh;
+        }
+        .sidebar {
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .main-area {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .character-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .character-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            margin: 0 auto 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+        .character-name {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #ffd700;
+        }
+        .character-class {
+            text-align: center;
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 15px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .stat-item {
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-label {
+            font-size: 10px;
+            color: #888;
+        }
+        .stat-value {
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        .inventory {
+            margin-top: 20px;
+        }
+        .inventory-title {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 10px;
+        }
+        .inventory-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .item {
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .item:hover {
+            transform: scale(1.1);
+            background: rgba(255,215,0,0.3);
+        }
+        .item .tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.9);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .item:hover .tooltip {
+            opacity: 1;
+        }
+        .chat-panel {
+            flex: 1;
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chat-header {
+            padding: 15px 20px;
+            background: rgba(0,0,0,0.2);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .chat-title {
+            font-size: 16px;
+            color: #00ff88;
+        }
+        .location-badge {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            animation: fadeIn 0.3s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .message.npc {
+            background: rgba(255,255,255,0.1);
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        .message.player {
+            background: linear-gradient(135deg, #00ff88, #00ccff);
+            color: #000;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        .message.system {
+            background: rgba(255,215,0,0.2);
+            color: #ffd700;
+            align-self: center;
+            font-size: 12px;
+            text-align: center;
+        }
+        .message .sender {
+            font-size: 10px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+        .message .content {
+            line-height: 1.6;
+        }
+        .choices-panel {
+            padding: 15px 20px;
+            background: rgba(0,0,0,0.2);
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .choices-title {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 10px;
+        }
+        .choices-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .choice-btn {
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+            font-size: 14px;
+        }
+        .choice-btn:hover {
+            background: rgba(0,255,136,0.2);
+            border-color: #00ff88;
+            transform: translateX(5px);
+        }
+        .choice-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .choice-effect {
+            font-size: 10px;
+            color: #00ff88;
+            margin-top: 5px;
+        }
+        .map-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .map-title {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 15px;
+        }
+        .map-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+        .map-cell {
+            aspect-ratio: 1;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .map-cell.active {
+            background: linear-gradient(135deg, rgba(0,255,136,0.3), rgba(0,204,255,0.3));
+            border: 1px solid #00ff88;
+        }
+        .map-cell.visited {
+            opacity: 0.5;
+        }
+        .map-cell .name {
+            font-size: 8px;
+            color: #888;
+            margin-top: 5px;
+        }
+        .input-panel {
+            display: flex;
+            gap: 10px;
+            padding: 15px 20px;
+            background: rgba(0,0,0,0.2);
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .input-field {
+            flex: 1;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+        }
+        .input-field::placeholder {
+            color: #666;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #00ff88;
+        }
+        .send-btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #00ff88, #00ccff);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .send-btn:hover {
+            transform: scale(1.05);
+        }
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .quests-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .quest-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .quest-icon {
+            font-size: 20px;
+        }
+        .quest-info {
+            flex: 1;
+        }
+        .quest-name {
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .quest-desc {
+            font-size: 10px;
+            color: #888;
+        }
+        .quest-progress {
+            font-size: 10px;
+            color: #00ff88;
+        }
+        .typing-indicator {
+            display: flex;
+            gap: 5px;
+            padding: 10px;
+            align-self: flex-start;
+        }
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #888;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-5px); }
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- 左侧边栏 -->
+        <div class="sidebar">
+            <!-- 角色面板 -->
+            <div class="character-panel">
+                <div class="character-avatar">🧙</div>
+                <div class="character-name" id="charName">旅行者</div>
+                <div class="character-class" id="charClass">等级 <span id="charLevel">1</span> 冒险者</div>
+                
+                <div class="stats">
+                    <div class="stat-item">
+                        <div class="stat-label">生命值</div>
+                        <div class="stat-value" id="hp">100/100</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">魔法值</div>
+                        <div class="stat-value" id="mp">50/50</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">攻击力</div>
+                        <div class="stat-value" id="atk">10</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">防御力</div>
+                        <div class="stat-value" id="def">5</div>
+                    </div>
+                </div>
+                
+                <div class="inventory">
+                    <div class="inventory-title">🎒 物品栏</div>
+                    <div class="inventory-list" id="inventory">
+                        <!-- 物品会动态添加 -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 地图 -->
+            <div class="map-panel" style="margin-top: 20px;">
+                <div class="map-title">🗺️ 世界地图</div>
+                <div class="map-grid" id="mapGrid">
+                    <!-- 地图格子动态生成 -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- 主区域 -->
+        <div class="main-area">
+            <!-- 聊天面板 -->
+            <div class="chat-panel">
+                <div class="chat-header">
+                    <div class="chat-title">💬 与 <span id="npcName">神秘向导</span> 对话中</div>
+                    <div class="location-badge" id="location">🌲 起始森林</div>
+                </div>
+                
+                <div class="chat-messages" id="chatMessages">
+                    <!-- 消息动态添加 -->
+                </div>
+                
+                <div class="typing-indicator hidden" id="typingIndicator">
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                </div>
+                
+                <!-- 选择按钮 -->
+                <div class="choices-panel hidden" id="choicesPanel">
+                    <div class="choices-title">✨ 你可以选择：</div>
+                    <div class="choices-list" id="choicesList">
+                        <!-- 选择按钮动态生成 -->
+                    </div>
+                </div>
+                
+                <!-- 自由输入 -->
+                <div class="input-panel">
+                    <input type="text" class="input-field" id="playerInput" placeholder="输入你的行动或问题..." />
+                    <button class="send-btn" onclick="sendMessage()">发送</button>
+                </div>
+            </div>
+            
+            <!-- 右侧面板 -->
+            <div class="side-panel">
+                <!-- 任务面板 -->
+                <div class="quests-panel">
+                    <div class="map-title">📜 当前任务</div>
+                    <div id="questsList">
+                        <!-- 任务动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 游戏状态
+        const gameState = {
+            player: {
+                name: '旅行者',
+                level: 1,
+                hp: 100,
+                maxHp: 100,
+                mp: 50,
+                maxMp: 50,
+                atk: 10,
+                def: 5,
+                exp: 0,
+                expToLevel: 100,
+                inventory: ['🗡️ 铁剑', '🧪 生命药水', '🗺️ 地图']
+            },
+            location: 'forest',
+            npc: null,
+            visitedLocations: ['forest'],
+            quests: [
+                { id: 1, name: '寻找出口', desc: '找到离开森林的方法', progress: '0/1', completed: false, icon: '🌲' }
+            ],
+            storyProgress: 0
+        };
+        
+        // 地点数据
+        const locations = {
+            forest: { name: '🌲 起始森林', icon: '🌲', description: '你站在一片神秘的森林中，四周是高大的树木，阳光透过树叶洒下斑驳的光影。一个神秘的影子在你前方晃动...' },
+            village: { name: '🏘️ 河边小镇', icon: '🏘️', description: '你来到了一个宁静的小镇，河水在镇边缓缓流过。居民们正在忙碌地工作。' },
+            cave: { name: '🕳️ 古老洞穴', icon: '🕳️', description: '你进入了一个黑暗的洞穴，空气中弥漫着潮湿的气息。远处似乎有微弱的光芒...' },
+            castle: { name: '🏰 废弃城堡', icon: '🏰', description: '一座巨大的城堡矗立在山巅，虽然已经废弃，但依然能感受到曾经的辉煌。' }
+        };
+        
+        // NPC数据
+        const npcs = {
+            forest: { name: '🌿 森林精灵', icon: '🧝', greeting: '旅行者，欢迎来到翡翠森林！我叫翠影，是这里的守护者。看起来你迷失了方向...' },
+            village: { name: '👴 老村长', icon: '👴', greeting: '欢迎来到河边小镇！我是这里的村长。欢迎你，远道而来的客人！' },
+            cave: { name: '🦇 洞穴矮人', icon: '🧙', greeting: '嘿！陌生人！这里是黑铁矿洞，我是这里的矿工哥布林。你是来寻宝的吗？' },
+            castle: { name: '👻 幽灵守卫', icon: '👻', greeting: '欢迎来到废弃城堡...我是这里的守卫。虽然我已经不在人世，但仍守护着这片土地...' }
+        };
+        
+        // 故事节点
+        const storyNodes = {
+            0: {
+                npc: 'forest',
+                text: '旅行者，欢迎来到翡翠森林！我叫翠影，是这里的守护者。看起来你迷失了方向...',
+                choices: [
+                    { text: '请问怎么离开这片森林？', effect: '解锁「森林地图」', next: 1 },
+                    { text: '这里有什么危险吗？', effect: '获得「森林生存指南」', next: 2 },
+                    { text: '我想在这里探险一番', effect: '开启「探索模式」', next: 3 }
+                ]
+            },
+            1: {
+                npc: 'forest',
+                text: '要离开森林，你需要穿过东北方的古老洞穴，然后翻过山脊，就能看到河边小镇了。不过...那条路上有一些危险的生物。',
+                choices: [
+                    { text: '我可以战斗，有什么怪物？', effect: '获得「怪物图鉴」', next: 10 },
+                    { text: '有其他路线吗？', effect: '了解「隐藏小路」', next: 11 },
+                    { text: '谢谢你的帮助！', effect: '出发前往洞穴', next: 100, action: () => unlockLocation('cave') }
+                ]
+            },
+            2: {
+                npc: 'forest',
+                text: '森林里生活着各种生物：有可爱的松鼠和兔子，但也有一些凶猛的野狼。在夜晚，更要小心...那些影子...',
+                choices: [
+                    { text: '影子？是什么？', effect: '触发「影子任务」', next: 20 },
+                    { text: '我会小心的，我想离开这里', effect: '回到主选项', next: 0 }
+                ]
+            },
+            3: {
+                npc: 'forest',
+                text: '探险家！森林里隐藏着许多秘密。古老的宝藏、失落的遗迹、还有...一些不寻常的东西。你想从哪里开始？',
+                choices: [
+                    { text: '寻找宝藏', effect: '开启「寻宝」', next: 30 },
+                    { text: '寻找遗迹', effect: '开启「考古」', next: 31 },
+                    { text: '还是先离开这里吧', effect: '回到主选项', next: 0 }
+                ]
+            },
+            10: {
+                npc: 'forest',
+                text: '森林里有野狼、毒蜘蛛，还有...更危险的东西。我给你一份怪物图鉴吧，上面有它们的弱点和习性。',
+                effect: '获得物品「📖 怪物图鉴」',
+                choices: [
+                    { text: '太有用了，谢谢！', effect: '获得50经验', next: 1, action: () => addExp(50) }
+                ]
+            },
+            20: {
+                npc: 'forest',
+                text: '那些影子...是「暗影生物」。它们生活在森林的深处，吸取阳光和生命。只有真正的勇者才能对抗它们。',
+                choices: [
+                    { text: '我要去消灭它们！', effect: '接受「暗影猎人」任务', next: 21 },
+                    { text: '听起来太危险了，我还是先离开吧', effect: '获得「怯懦者的祝福」', next: 0 }
+                ]
+            },
+            21: {
+                npc: 'forest',
+                text: '勇气可嘉！暗影生物害怕光明。用火把或者圣水可以驱散它们。如果你能收集10个暗影精华，我会给你丰厚的奖励！',
+                effect: '接受任务「暗影猎人」',
+                choices: [
+                    { text: '我会带回暗影精华的！', effect: '任务更新', next: 100, action: () => addQuest({ id: 2, name: '暗影猎人', desc: '收集10个暗影精华', progress: '0/10', completed: false, icon: '🌑' }) }
+                ]
+            },
+            30: {
+                npc: 'forest',
+                text: '宝藏吗...传说森林深处藏着一枚「翡翠之心」，它是森林的精华，拥有无穷的力量。但位置只有最勇敢的人才能找到。',
+                choices: [
+                    { text: '我要找到翡翠之心！', effect: '开启「寻宝任务」', next: 32 },
+                    { text: '还有其他宝藏吗？', effect: '发现「散落的金币」', next: 33 }
+                ]
+            },
+            31: {
+                npc: 'forest',
+                text: '遗迹...在很久以前，这里曾有一个繁荣的文明。他们留下了许多神秘的遗迹和机关。传说在古井边，有一道隐藏的门...',
+                choices: [
+                    { text: '我想去看看遗迹', effect: '获得「遗迹地图」', next: 100, action: () => addItem('🗺️ 遗迹地图') },
+                    { text: '听起来很危险', effect: '明智的选择', next: 0 }
+                ]
+            },
+            32: {
+                npc: 'forest',
+                text: '翡翠之心...藏在「永恒之树」的树洞里。要到达那里，你需要解开三个谜题。每通过一个谜题，你会变得更强大。准备好开始了吗？',
+                choices: [
+                    { text: '准备好了！', effect: '开始「翡翠试炼」', next: 40 },
+                    { text: '我再准备一下', effect: '稍后挑战', next: 0 }
+                ]
+            },
+            33: {
+                npc: 'forest',
+                text: '哈哈，告诉你一个秘密！在河边有商人，他会收购各种奇怪的东西。用森林里的材料可以和他换取装备和药水。',
+                choices: [
+                    { text: '商人？这就去看看', effect: '解锁「商人」', next: 100, action: () => unlockLocation('village') },
+                    { text: '谢谢告知', effect: '获得10金币', next: 100, action: () => addExp(10) }
+                ]
+            },
+            40: {
+                npc: 'forest',
+                text: '第一个谜题：「我有根，但我不是植物；我有叶子，但我不是书；我会说话，但我没有声音。我是什么？」',
+                choices: [
+                    { text: '字典', effect: '❌ 不对', next: 41 },
+                    { text: '书', effect: '❌ 不对', next: 41 },
+                    { text: '词典', effect: '❌ 不对', next: 41 },
+                    { text: '答案是「字典」！不对...等等，是「书」？', effect: '❌ 错误', next: 41 }
+                ]
+            },
+            41: {
+                npc: 'forest',
+                text: '提示：每个旅行者都带着它，它记载了知识和故事。',
+                choices: [
+                    { text: '「书」', effect: '❌ 再想想', next: 42 },
+                    { text: '「字典」', effect: '❌ 不对', next: 42 },
+                    { text: '「地图」！指引道路的东西！', effect: '✅ 正确！', next: 43, action: () => addExp(100) }
+                ]
+            },
+            42: {
+                npc: 'forest',
+                text: '再想想...旅行者们用它来记录旅途中的点点滴滴...',
+                choices: [
+                    { text: '「日记」', effect: '✅ 正确！', next: 43, action: () => addExp(100) },
+                    { text: '「书」', effect: '❌ 不对', next: 41 }
+                ]
+            },
+            43: {
+                npc: 'forest',
+                text: '恭喜你通过了第一个谜题！你获得了「智慧之戒」！攻击力+5！还有两个谜题等着你...',
+                effect: '获得「💍 智慧之戒」',
+                choices: [
+                    { text: '继续下一个谜题！', effect: '进入第二关', next: 44 }
+                ]
+            },
+            44: {
+                npc: 'forest',
+                text: '第二个谜题：「我可以在任何空间中存在，却没有实体；我可以看到光明，却出生于黑暗。我是什么？」',
+                choices: [
+                    { text: '影子', effect: '✅ 正确！', next: 45, action: () => addExp(150) },
+                    { text: '幽灵', effect: '❌ 不对', next: 45 },
+                    { text: '回声', effect: '❌ 不对', next: 45 }
+                ]
+            },
+            45: {
+                npc: 'forest',
+                text: '聪明！通过了！第二个谜题你获得了「暗影斗篷」！防御力+10！最后一个谜题了...',
+                effect: '获得「🧥 暗影斗篷」',
+                choices: [
+                    { text: '最后一关！', effect: '开始最终挑战', next: 46 }
+                ]
+            },
+            46: {
+                npc: 'forest',
+                text: '最终谜题：「如果我有它，我可以说；如果我没有它，我就不能说话；如果我缺少它，我就失去了价值。我是什么？」',
+                choices: [
+                    { text: '声音', effect: '❌ 不对', next: 47 },
+                    { text: '智慧', effect: '❌ 不对', next: 47 },
+                    { text: '知识', effect: '❌ 不对', next: 47 },
+                    { text: '语言', effect: '❌ 不对', next: 47 }
+                ]
+            },
+            47: {
+                npc: 'forest',
+                text: '提示：它是我们沟通的桥梁，是思想的载体...',
+                choices: [
+                    { text: '「话语」', effect: '✅ 正确！', next: 50, action: () => addExp(300) },
+                    { text: '「文字」', effect: '✅ 正确！', next: 50, action: () => addExp(300) }
+                ]
+            },
+            50: {
+                npc: 'forest',
+                text: '太棒了！你成功通过了所有谜题！现在，你已经准备好接受「翡翠之心」了。它将赐予你森林的祝福！',
+                effect: '获得「💎 翡翠之心」',
+                choices: [
+                    { text: '太好了！', effect: '完成「翡翠试炼」', next: 100, action: () => { addItem('💎 翡翠之心'); gameState.storyProgress = 100; } }
+                ]
+            },
+            100: {
+                npc: 'forest',
+                text: '还有什么我可以帮助你的吗？',
+                choices: [
+                    { text: '我想去其他地方看看', effect: '查看地图', next: 101 },
+                    { text: '还有什么任务吗？', effect: '查看任务', next: 0 },
+                    { text: '再见，感谢你的帮助', effect: '结束对话', next: -1 }
+                ]
+            },
+            101: {
+                npc: null,
+                text: '请选择你想去的地方：',
+                choices: [
+                    { text: '回到森林入口', effect: '前往森林', next: 100, action: () => changeLocation('forest') },
+                    { text: '去河边小镇', effect: '前往小镇', next: 100, action: () => changeLocation('village') },
+                    { text: '探索古老洞穴', effect: '前往洞穴', next: 100, action: () => changeLocation('cave') },
+                    { text: '前往废弃城堡', effect: '前往城堡', next: 100, action: () => changeLocation('castle') }
+                ]
+            }
+        };
+        
+        // 初始化
+        function init() {
+            renderInventory();
+            renderMap();
+            renderQuests();
+            addSystemMessage('🎮 欢迎来到「AI对话冒险」！');
+            addSystemMessage('💡 在对话中选择选项或自由输入，与NPC互动推进故事...');
+            setTimeout(() => startStory(0), 1000);
+        }
+        
+        // 渲染物品栏
+        function renderInventory() {
+            const container = document.getElementById('inventory');
+            container.innerHTML = gameState.player.inventory.map(item => `
+                <div class="item">
+                    ${item.split(' ')[0]}
+                    <span class="tooltip">${item}</span>
+                </div>
+            `).join('');
+        }
+        
+        // 渲染地图
+        function renderMap() {
+            const grid = document.getElementById('mapGrid');
+            grid.innerHTML = Object.entries(locations).map(([id, loc]) => `
+                <div class="map-cell ${gameState.location === id ? 'active' : ''} ${gameState.visitedLocations.includes(id) ? 'visited' : ''}" 
+                     onclick="changeLocation('${id}')">
+                    ${loc.icon}
+                    <span class="name">${loc.name.split(' ')[1]}</span>
+                </div>
+            `).join('');
+        }
+        
+        // 渲染任务
+        function renderQuests() {
+            const list = document.getElementById('questsList');
+            list.innerHTML = gameState.quests.map(q => `
+                <div class="quest-item">
+                    <span class="quest-icon">${q.icon}</span>
+                    <div class="quest-info">
+                        <div class="quest-name">${q.name}</div>
+                        <div class="quest-desc">${q.desc}</div>
+                    </div>
+                    <span class="quest-progress">${q.progress}</span>
+                </div>
+            `).join('');
+        }
+        
+        // 添加消息
+        function addMessage(sender, text, isNpc = false) {
+            const messages = document.getElementById('chatMessages');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${isNpc ? 'npc' : 'player'}`;
+            msgDiv.innerHTML = `
+                <div class="sender">${sender}</div>
+                <div class="content">${text}</div>
+            `;
+            messages.appendChild(msgDiv);
+            messages.scrollTop = messages.scrollHeight;
+        }
+        
+        // 添加系统消息
+        function addSystemMessage(text) {
+            const messages = document.getElementById('chatMessages');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message system';
+            msgDiv.innerHTML = `<div class="content">${text}</div>`;
+            messages.appendChild(msgDiv);
+            messages.scrollTop = messages.scrollHeight;
+        }
+        
+        // 显示打字指示器
+        function showTyping() {
+            document.getElementById('typingIndicator').classList.remove('hidden');
+            document.getElementById('chatMessages').scrollTop = document.getElementById('chatMessages').scrollHeight;
+        }
+        
+        // 隐藏打字指示器
+        function hideTyping() {
+            document.getElementById('typingIndicator').classList.add('hidden');
+        }
+        
+        // 显示选择
+        function showChoices(choices) {
+            const panel = document.getElementById('choicesPanel');
+            const list = document.getElementById('choicesList');
+            
+            list.innerHTML = choices.map((choice, index) => `
+                <button class="choice-btn" onclick="selectChoice(${index})">
+                    ${choice.text}
+                    ${choice.effect ? `<div class="choice-effect">${choice.effect}</div>` : ''}
+                </button>
+            `).join('');
+            
+            panel.classList.remove('hidden');
+        }
+        
+        // 隐藏选择
+        function hideChoices() {
+            document.getElementById('choicesPanel').classList.add('hidden');
+        }
+        
+        // 开始故事节点
+        function startStory(nodeId) {
+            const node = storyNodes[nodeId];
+            if (!node) return;
+            
+            gameState.storyProgress = nodeId;
+            
+            // 设置NPC
+            if (node.npc) {
+                gameState.npc = npcs[node.npc];
+                document.getElementById('npcName').textContent = gameState.npc.name;
+            }
+            
+            // 显示NPC回复
+            showTyping();
+            setTimeout(() => {
+                hideTyping();
+                if (node.text) {
+                    addMessage(gameState.npc?.name || '???', node.text, true);
+                }
+                
+                // 显示选择
+                if (node.choices && node.choices.length > 0) {
+                    setTimeout(() => showChoices(node.choices), 500);
+                }
+            }, 1000);
+        }
+        
+        // 选择选项
+        function selectChoice(index) {
+            const node = storyNodes[gameState.storyProgress];
+            const choice = node.choices[index];
+            
+            hideChoices();
+            
+            // 显示玩家选择
+            addMessage('你', choice.text, false);
+            
+            // 执行效果
+            if (choice.effect) {
+                addSystemMessage(`✨ ${choice.effect}`);
+            }
+            
+            if (choice.action) {
+                choice.action();
+            }
+            
+            // 继续故事
+            if (choice.next === -1) {
+                addSystemMessage('👋 再见！祝旅途愉快！');
+                return;
+            }
+            
+            if (choice.next === 100) {
+                // 返回主菜单
+                startStory(0);
+                return;
+            }
+            
+            setTimeout(() => {
+                startStory(choice.next);
+            }, 800);
+        }
+        
+        // 发送自由消息
+        function sendMessage() {
+            const input = document.getElementById('playerInput');
+            const text = input.value.trim();
+            if (!text) return;
+            
+            addMessage('你', text, false);
+            input.value = '';
+            
+            // AI 回复（模拟）
+            showTyping();
+            setTimeout(() => {
+                hideTyping();
+                addMessage(gameState.npc?.name || '???', generateAIResponse(text), true);
+            }, 1500);
+        }
+        
+        // 生成AI回复（模拟）
+        function generateAIResponse(input) {
+            const responses = [
+                'Interesting! Tell me more about your journey.',
+                'I see... that sounds like quite an adventure!',
+                'Hmm, I have not heard of that place before.',
+                'Be careful on your travels, friend.',
+                'Perhaps the ancient texts have the answer you seek...',
+                'The forest holds many secrets. Are you brave enough to uncover them?',
+                'May the light guide your path!'
+            ];
+            return responses[Math.floor(Math.random() * responses.length)];
+        }
+        
+        // 改变地点
+        function changeLocation(locId) {
+            if (!gameState.visitedLocations.includes(locId)) {
+                gameState.visitedLocations.push(locId);
+            }
+            gameState.location = locId;
+            
+            const loc = locations[locId];
+            document.getElementById('location').textContent = loc.name;
+            
+            addSystemMessage(`📍 ${loc.name}`);
+            addSystemMessage(loc.description);
+            
+            renderMap();
+            
+            // 切换NPC
+            gameState.npc = npcs[locId];
+            document.getElementById('npcName').textContent = gameState.npc.name;
+            
+            showTyping();
+            setTimeout(() => {
+                hideTyping();
+                addMessage(gameState.npc.name, gameState.npc.greeting, true);
+                setTimeout(() => startStory(0), 1500);
+            }, 1000);
+        }
+        
+        // 解锁地点
+        function unlockLocation(locId) {
+            if (!gameState.visitedLocations.includes(locId)) {
+                gameState.visitedLocations.push(locId);
+                addSystemMessage(`🗺️ 新地点已解锁：${locations[locId].name}`);
+                renderMap();
+            }
+        }
+        
+        // 添加经验
+        function addExp(amount) {
+            gameState.player.exp += amount;
+            addSystemMessage(`✨ 获得 ${amount} 经验值！`);
+            
+            if (gameState.player.exp >= gameState.player.expToLevel) {
+                levelUp();
+            }
+        }
+        
+        // 升级
+        function levelUp() {
+            gameState.player.level++;
+            gameState.player.exp -= gameState.player.expToLevel;
+            gameState.player.expToLevel = Math.floor(gameState.player.expToLevel * 1.5);
+            gameState.player.maxHp += 20;
+            gameState.player.maxMp += 10;
+            gameState.player.atk += 5;
+            gameState.player.def += 3;
+            gameState.player.hp = gameState.player.maxHp;
+            gameState.player.mp = gameState.player.maxMp;
+            
+            addSystemMessage(`🎉 恭喜升级！现在是 ${gameState.player.level} 级！`);
+            addSystemMessage('生命值+20，魔法值+10，攻击力+5，防御力+3');
+            
+            updateStats();
+        }
+        
+        // 更新属性显示
+        function updateStats() {
+            document.getElementById('charLevel').textContent = gameState.player.level;
+            document.getElementById('hp').textContent = `${gameState.player.hp}/${gameState.player.maxHp}`;
+            document.getElementById('mp').textContent = `${gameState.player.mp}/${gameState.player.maxMp}`;
+            document.getElementById('atk').textContent = gameState.player.atk;
+            document.getElementById('def').textContent = gameState.player.def;
+        }
+        
+        // 添加物品
+        function addItem(item) {
+            gameState.player.inventory.push(item);
+            addSystemMessage(`🎒 获得物品：${item}`);
+            renderInventory();
+        }
+        
+        // 添加任务
+        function addQuest(quest) {
+            gameState.quests.push(quest);
+            addSystemMessage(`📜 新任务：「${quest.name}」`);
+            renderQuests();
+        }
+        
+        // 监听回车键
+        document.getElementById('playerInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+        
+        // 启动游戏
+        init();
+    </script>
+</body>
+</html>
